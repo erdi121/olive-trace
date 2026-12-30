@@ -1,0 +1,31 @@
+# The app with a PostgreSQL database: docker compose up --build
+# The passwords and the key are for trying it out on your own computer.
+
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:5080:8080"
+    environment:
+      ConnectionStrings__OliveTrace: Host=database;Database=olivetrace;Username=olivetrace;Password=olivetrace
+      ApiKey: demo-key
+    depends_on:
+      database:
+        condition: service_healthy
+
+  database:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: olivetrace
+      POSTGRES_PASSWORD: olivetrace
+      POSTGRES_DB: olivetrace
+    volumes:
+      - events:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "olivetrace"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  events:
