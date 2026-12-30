@@ -13,15 +13,22 @@ public static class CellarOperations
     {
         var from = estate.Tanks.GetValueOrDefault(input.FromTank);
         var to = estate.Tanks.GetValueOrDefault(input.ToTank);
+        var kind = to?.Holds.Name().ToLowerInvariant();
         return new Checks()
             .CanGive(from, input.Litres, input.At, nameof(input.FromTank))
             .CanReceive(to, input.Litres, input.At, nameof(input.ToTank))
-            .That(input.FromTank != input.ToTank, nameof(input.ToTank), "Choose two different tanks.")
+            .That(
+                input.FromTank != input.ToTank,
+                nameof(input.ToTank),
+                "Choose two different tanks.")
             .That(
                 from is null || to is null || from.Holds == to.Holds,
                 nameof(input.ToTank),
-                $"{input.ToTank} holds {to?.Holds.Name().ToLowerInvariant()} oil. Different kinds are never mixed.")
-            .Then(() => [new OilMoved(input.FromTank, input.ToTank, input.Litres, input.At)]);
+                $"{input.ToTank} holds {kind} oil. Different kinds are never mixed.")
+            .Then(() =>
+            [
+                new OilMoved(input.FromTank, input.ToTank, input.Litres, input.At),
+            ]);
     }
 
     public static Decision Bottle(this Estate estate, NewLot input)

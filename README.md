@@ -56,15 +56,13 @@ docker compose up --build
 ## How it works
 
 ```mermaid
-flowchart LR
-    B["Browser<br>Razor pages"] --> L
-    P["Other programs<br>JSON API"] --> L
-    L["Ledger<br>one change at a time"] -->|"may this happen?"| O["Operations<br>the rules of the mill"]
-    O -->|"events, or reasons why not"| L
-    L -->|"append"| S[("Event store<br>PostgreSQL or memory")]
-    S -->|"read at the start"| E["Estate<br>groves, tanks, lots"]
-    L -->|"apply events"| E
-    E --> T["Tracing<br>back to the groves,<br>forward to the customers"]
+flowchart TB
+    B["Browser"] -->|"pages and forms"| L["Ledger<br>one change at a time"]
+    P["Other programs"] -->|"JSON API"| L
+    L -->|"applies events"| E["Estate<br>groves, tanks, lots"]
+    L -->|"saves events"| S[("Event store<br>PostgreSQL<br>or memory")]
+    L <-->|"allowed or not?"| O["Operations<br>the rules of the mill"]
+    E --> T["Tracing<br>back to the groves,<br>on to the customers"]
 ```
 
 Every rule is a plain function from the current state to a decision. It either returns what happened
@@ -75,15 +73,22 @@ public static Decision Move(this Estate estate, NewTransfer input)
 {
     var from = estate.Tanks.GetValueOrDefault(input.FromTank);
     var to = estate.Tanks.GetValueOrDefault(input.ToTank);
+    var kind = to?.Holds.Name().ToLowerInvariant();
     return new Checks()
         .CanGive(from, input.Litres, input.At, nameof(input.FromTank))
         .CanReceive(to, input.Litres, input.At, nameof(input.ToTank))
-        .That(input.FromTank != input.ToTank, nameof(input.ToTank), "Choose two different tanks.")
+        .That(
+            input.FromTank != input.ToTank,
+            nameof(input.ToTank),
+            "Choose two different tanks.")
         .That(
             from is null || to is null || from.Holds == to.Holds,
             nameof(input.ToTank),
-            $"{input.ToTank} holds {to?.Holds.Name().ToLowerInvariant()} oil. Different kinds are never mixed.")
-        .Then(() => [new OilMoved(input.FromTank, input.ToTank, input.Litres, input.At)]);
+            $"{input.ToTank} holds {kind} oil. Different kinds are never mixed.")
+        .Then(() =>
+        [
+            new OilMoved(input.FromTank, input.ToTank, input.Litres, input.At),
+        ]);
 }
 ```
 
