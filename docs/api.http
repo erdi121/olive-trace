@@ -1,0 +1,53 @@
+# The API for other programs. Open this file in Visual Studio, Rider or VS Code (REST Client) and
+# send the requests one by one while the app is running.
+
+@host = http://localhost:5080
+@key = demo-key
+
+### Where does this bottle come from? Everyone may ask.
+GET {{host}}/api/lots/L26-0094
+
+### Which lots and customers got oil from this delivery?
+GET {{host}}/api/recalls/D26-0035
+X-Api-Key: {{key}}
+
+### The weighbridge records a delivery.
+POST {{host}}/api/deliveries
+X-Api-Key: {{key}}
+Content-Type: application/json
+
+{
+  "grove": "G01",
+  "harvestedAt": "2026-12-01T05:30:00",
+  "receivedAt": "2026-12-01T07:15:00",
+  "netKg": 3200
+}
+
+### The warehouse records a shipment.
+POST {{host}}/api/shipments
+X-Api-Key: {{key}}
+Content-Type: application/json
+
+{
+  "lot": "L26-0110",
+  "customer": "C001",
+  "units": 24,
+  "on": "2026-12-01"
+}
+
+### A broken rule: the answer says which field is wrong and what to do.
+POST {{host}}/api/shipments
+X-Api-Key: {{key}}
+Content-Type: application/json
+
+{
+  "lot": "L26-0110",
+  "customer": "C001",
+  "units": 5000,
+  "on": "2026-12-01"
+}
+
+### A table for the data warehouse: deliveries, batches, batch_deliveries, lab_results, lots,
+### lot_blends or shipments.
+GET {{host}}/api/export/lot_blends.csv
+X-Api-Key: {{key}}
