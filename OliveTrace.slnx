@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OliveTrace.Core/OliveTrace.Core.csproj" />
+    <Project Path="src/OliveTrace.Postgres/OliveTrace.Postgres.csproj" />
+    <Project Path="src/OliveTrace.Web/OliveTrace.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OliveTrace.Tests/OliveTrace.Tests.csproj" />
+  </Folder>
+</Solution>
