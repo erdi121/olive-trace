@@ -58,7 +58,7 @@ public sealed class ApiTests(RunningApp app) : IClassFixture<RunningApp>
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var number = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("number").GetString();
+        var number = JsonElement.Parse(await response.Content.ReadAsStringAsync()).GetProperty("number").GetString();
         Assert.Equal(3_200, app.Estate.Deliveries[number!].NetKg);
         Assert.Equal(HttpStatusCode.OK, (await program.GetAsync(response.Headers.Location)).StatusCode);
     }
@@ -72,7 +72,7 @@ public sealed class ApiTests(RunningApp app) : IClassFixture<RunningApp>
             "/api/shipments", new { lot = "L26-0110", customer = "C999", units = 0, on = "2026-12-01" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var errors = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("errors");
+        var errors = JsonElement.Parse(await response.Content.ReadAsStringAsync()).GetProperty("errors");
         Assert.Equal("Choose a customer from the list.", errors.GetProperty("Customer")[0].GetString());
         Assert.Equal("Enter a number above zero.", errors.GetProperty("Units")[0].GetString());
     }
