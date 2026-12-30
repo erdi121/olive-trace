@@ -1,0 +1,96 @@
+@page "/recall"
+@model RecallModel
+@{
+    ViewData["Title"] = "Recall";
+    var report = Model.Report;
+}
+@if (report is null)
+{
+    <h1>Find every bottle with oil from one delivery</h1>
+    <p class="lead">When olives turn out to be contaminated, this shows which lots to stop and which customers to call.</p>
+}
+else if (report.Lots.IsEmpty)
+{
+    <h1>No bottle holds oil from delivery <span class="nowrap">@report.Delivery.Number</span></h1>
+    <p class="lead">@(report.Batch is null ? "The olives have not been pressed yet." : "Its oil has not been bottled yet.")</p>
+}
+else
+{
+    <h1>Delivery <span class="nowrap">@report.Delivery.Number</span> is in @Words.Count(report.Lots.Length, "lot", "lots")</h1>
+    <p class="lead">
+        @report.UnitsShipped.ToString("#,0") units went to @Words.Count(report.Notices.Length, "customer", "customers"),
+        and @report.UnitsInStock.ToString("#,0") are still in stock.
+        The delivery held @report.Delivery.NetKg.ToString("#,0") kg of @report.Grove.Variety olives from @report.Grove.Name, picked on @Words.Day(report.Delivery.HarvestedAt).
+    </p>
+}
+<form method="get" class="filter">
+    <label>Delivery number <input name="delivery" value="@Model.Delivery" placeholder="D26-0123" autocomplete="off" required /></label>
+    <button class="quiet">Find lots</button>
+    <span class="help">Try @foreach (var number in Model.Suggestions) {<a href="/recall?delivery=@number">@number</a><text> </text>}</span>
+</form>
+@if (Model.Message is not null)
+{
+    <p class="problem" role="alert">@Model.Message</p>
+}
+<partial name="_Problems" model="Model.Problems" />
+
+@if (report is { Lots.IsEmpty: false })
+{
+    var toBlock = report.Lots.Count(affected => affected.Lot is { UnitsInStock: > 0, IsBlocked: false });
+    if (!report.Tanks.IsEmpty)
+    {
+        <p class="notice">Some of this oil is still in @string.Join(" and ", report.Tanks.Select(t => $"tank {t.Tank.Code} ({t.SuspectLitres:#,0.#} litres)")). Do not fill bottles from there.</p>
+    }
+    @if (toBlock > 0 && User.IsInRole(Roles.Quality))
+    {
+        <form method="post" asp-page-handler="block" asp-route-delivery="@report.Delivery.Number" class="block">
+            <div class="fields">
+                <label class="wide">Reason <input name="Reason" maxlength="150" placeholder="For example: pesticide found in the olives" required /></label>
+                <button class="danger">Block @Words.Count(toBlock, "lot", "lots")</button>
+            </div>
+            <p class="help">Blocks every affected lot that still has stock, so nobody can ship it.</p>
+        </form>
+    }
+    else if (toBlock == 0)
+    {
+        <p class="notice good">Nothing from this delivery can be shipped any more.</p>
+    }
+    <section>
+        <h2>Lots to stop</h2>
+        <div class="scroll">
+            <table>
+                <thead><tr><th>Lot</th><th>Product</th><th>Filled</th><th class="n">Part of the oil</th><th class="n">Shipped</th><th class="n">In stock</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var affected in report.Lots)
+                    {
+                        var lot = affected.Lot;
+                        <tr>
+                            <td><a asp-page="/Lots/Details" asp-route-code="@lot.Code">@lot.Code</a></td>
+                            <td>@affected.Product.Name</td>
+                            <td>@Words.Day(lot.BottledAt)</td>
+                            <td class="n">@((100 * affected.SuspectShare).ToString("0.0"))%</td>
+                            <td class="n">@lot.UnitsShipped.ToString("#,0")</td>
+                            <td class="n">@lot.UnitsInStock.ToString("#,0")</td>
+                            <td><span class="status @(lot.IsBlocked ? "bad" : lot.UnitsInStock > 0 ? "good" : "")">@Words.Status(lot)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section>
+        <h2>Customers to call</h2>
+        <p><a href="/recall?handler=customers&delivery=@report.Delivery.Number">Download the list (CSV)</a></p>
+        <div class="scroll">
+            <table>
+                <thead><tr><th>Customer</th><th>Country</th><th class="n">Units</th><th>Lots</th></tr></thead>
+                <tbody>
+                    @foreach (var notice in report.Notices)
+                    {
+                        <tr><td>@notice.Customer.Name</td><td>@notice.Customer.Country</td><td class="n">@notice.Units.ToString("#,0")</td><td>@string.Join(", ", notice.Lots)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

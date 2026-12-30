@@ -1,0 +1,53 @@
+@model (LotTrace Trace, bool ShowCustomers)
+@{
+    var flow = LotFlow.Of(Model.Trace, Model.ShowCustomers);
+    var lot = Model.Trace.Lot;
+    string N(double value) => FlowDiagram.N(value);
+}
+<figure class="flow">
+    <svg viewBox="0 0 @N(FlowDiagram.Width) @N(flow.Height)" role="img" aria-labelledby="flow-title">
+        <title id="flow-title">Oil from @Model.Trace.Groves.Length groves went into lot @lot.Code, and its @Model.Trace.Lot.Units units were sold or are in stock.</title>
+        <g class="middle">
+            <text x="@N(FlowDiagram.MiddleBar + (FlowDiagram.BarWidth / 2))" y="@N(flow.MiddleTop - 13)" text-anchor="middle">@lot.Code</text>
+            <rect x="@N(FlowDiagram.MiddleBar)" y="@N(flow.MiddleTop)" width="@N(FlowDiagram.BarWidth)" height="@N(flow.MiddleHeight)" rx="2" />
+        </g>
+        @foreach (var band in flow.Sources)
+        {
+            <g class="band @band.Node.Kind">
+                <path d="@band.Path"><title>@band.Node.Name: @band.Node.Amount of the oil</title></path>
+                <rect x="@N(FlowDiagram.LeftBar)" y="@N(band.Top)" width="@N(FlowDiagram.BarWidth)" height="@N(band.Height)" rx="1" />
+                <text class="name" x="@N(FlowDiagram.LeftBar - 74)" y="@N(band.LabelY)" dy="0.35em" text-anchor="end">@band.Node.Name</text>
+                <text class="amount" x="@N(FlowDiagram.LeftBar - 10)" y="@N(band.LabelY)" dy="0.35em" text-anchor="end">@band.Node.Amount</text>
+            </g>
+        }
+        @foreach (var band in flow.Targets)
+        {
+            <g class="band @band.Node.Kind">
+                <path d="@band.Path"><title>@band.Node.Name: @band.Node.Amount units</title></path>
+                <rect x="@N(FlowDiagram.RightBar)" y="@N(band.Top)" width="@N(FlowDiagram.BarWidth)" height="@N(band.Height)" rx="1" />
+                <text class="amount" x="@N(FlowDiagram.RightBar + 62)" y="@N(band.LabelY)" dy="0.35em" text-anchor="end">@band.Node.Amount</text>
+                <text class="name" x="@N(FlowDiagram.RightBar + 74)" y="@N(band.LabelY)" dy="0.35em">@band.Node.Name</text>
+            </g>
+        }
+    </svg>
+</figure>
+<div class="flow-lists">
+    <div>
+        <h3>Groves</h3>
+        <ul>
+            @foreach (var band in flow.Sources)
+            {
+                <li><span>@band.Node.Name</span><b>@band.Node.Amount</b><svg viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="oil" width="@N(100 * band.Node.Weight)" height="4" /></svg></li>
+            }
+        </ul>
+    </div>
+    <div>
+        <h3>Units</h3>
+        <ul>
+            @foreach (var band in flow.Targets)
+            {
+                <li><span>@band.Node.Name</span><b>@band.Node.Amount</b><svg viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="@band.Node.Kind" width="@N(100 * band.Node.Weight)" height="4" /></svg></li>
+            }
+        </ul>
+    </div>
+</div>

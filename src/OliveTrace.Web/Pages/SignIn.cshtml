@@ -1,0 +1,21 @@
+@page "/signin"
+@model SignInModel
+@{
+    ViewData["Title"] = "Sign in";
+}
+<h1>Sign in to the mill</h1>
+<p class="lead">This is a demo, so there is no password. Choose what you do at the estate.</p>
+<div class="roles">
+    <form method="post" asp-page-handler="in" asp-route-returnUrl="@Model.ReturnUrl">
+        <input type="hidden" name="Role" value="@Roles.Operator" />
+        <h2>@Roles.Operator</h2>
+        <p>Records deliveries, pressing, bottling and shipments.</p>
+        <button>Continue as mill operator</button>
+    </form>
+    <form method="post" asp-page-handler="in" asp-route-returnUrl="@Model.ReturnUrl">
+        <input type="hidden" name="Role" value="@Roles.Quality" />
+        <h2>@Roles.Quality</h2>
+        <p>Records lab results and stops lots when something is wrong.</p>
+        <button>Continue as quality manager</button>
+    </form>
+</div>

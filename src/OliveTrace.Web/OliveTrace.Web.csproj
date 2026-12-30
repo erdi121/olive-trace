@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\OliveTrace.Core\OliveTrace.Core.csproj" />
+    <ProjectReference Include="..\OliveTrace.Postgres\OliveTrace.Postgres.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="SampleData\kodra-estate.jsonl.gz" LogicalName="kodra-estate.jsonl.gz" />
+  </ItemGroup>
+
+</Project>

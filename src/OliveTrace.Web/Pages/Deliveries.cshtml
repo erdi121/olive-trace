@@ -1,0 +1,97 @@
+@page "/deliveries"
+@model DeliveriesModel
+@{
+    ViewData["Title"] = "Deliveries";
+    var isOperator = User.IsInRole(Roles.Operator);
+    string Input(DateTime time) => time.ToString("yyyy-MM-ddTHH:mm");
+}
+<h1>@Words.Count(Model.Waiting.Count, "delivery is", "deliveries are") waiting for the press</h1>
+<p class="lead">Olives keep their quality for about a day. After that, the acidity of the oil rises quickly.</p>
+<partial name="_Problems" model="Model.Problems" />
+@if (Model.Recorded is not null)
+{
+    <p class="notice good" role="status">@Model.Recorded</p>
+}
+
+@if (Model.Waiting.Count > 0)
+{
+    <form method="post" asp-page-handler="press" class="apart">
+        <div class="scroll">
+            <table>
+                <thead><tr>@if (isOperator) {<th><span class="hidden">Choose</span></th>}<th>Delivery</th><th>Grove</th><th>Variety</th><th>Picked</th><th class="n">Waiting for</th><th class="n">Weight</th></tr></thead>
+                <tbody>
+                    @foreach (var delivery in Model.Waiting)
+                    {
+                        var grove = Model.GroveOf(delivery);
+                        <tr>
+                            @if (isOperator) {<td><input type="checkbox" name="Chosen" value="@delivery.Number" aria-label="Press @delivery.Number" checked="@Model.Chosen.Contains(delivery.Number)" /></td>}
+                            <td>@delivery.Number</td><td>@grove.Name</td><td>@grove.Variety</td><td>@Words.Moment(delivery.HarvestedAt)</td><td class="n">@Model.HoursWaited(delivery).ToString("0") h</td><td class="n">@delivery.NetKg.ToString("#,0") kg</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (isOperator)
+        {
+            <h2 class="after-table">Press the chosen deliveries</h2>
+            <div class="fields">
+                <label>Start <input name="StartedAt" type="datetime-local" value="@Input(Model.StartedAt ?? Model.Now.AddHours(-2))" required /></label>
+                <label>End <input name="FinishedAt" type="datetime-local" value="@Input(Model.FinishedAt ?? Model.Now)" required /></label>
+                <label>Paste temperature, °C <input name="TemperatureC" type="number" step="0.1" inputmode="decimal" value="@(Model.TemperatureC ?? 27)" required /></label>
+                <label>Oil, litres <input name="OilLitres" type="number" min="1" inputmode="numeric" value="@Model.OilLitres" required /></label>
+                <label class="tank-choice">Into tank
+                    <select name="Tank" required>
+                        @foreach (var tank in Model.Tanks)
+                        {
+                            <option value="@tank.Code" selected="@(tank.Code == Model.Tank)">@tank.Code, @tank.Holds.Name().ToLowerInvariant(), room for @tank.Room.ToString("#,0") l</option>
+                        }
+                    </select>
+                </label>
+                <button>Record batch</button>
+            </div>
+        }
+    </form>
+}
+
+@if (isOperator)
+{
+    <form method="post" asp-page-handler="receive" class="apart">
+        <h2>Add a delivery</h2>
+        <div class="fields">
+            <label>Grove
+                <select name="Grove" required>
+                    <option value="">Choose a grove</option>
+                    @foreach (var grove in Model.Groves)
+                    {
+                        <option value="@grove.Code" selected="@(grove.Code == Model.Grove)">@grove.Name, @grove.Area</option>
+                    }
+                </select>
+            </label>
+            <label>Picked <input name="HarvestedAt" type="datetime-local" value="@Input(Model.HarvestedAt ?? Model.Now.AddHours(-3))" required /></label>
+            <label>Weight, kg <input name="NetKg" type="number" min="1" inputmode="numeric" value="@Model.NetKg" required /></label>
+            <button>Record delivery</button>
+        </div>
+    </form>
+}
+
+<section>
+    <h2>Latest deliveries</h2>
+    <div class="scroll">
+        <table>
+            <thead><tr><th>Delivery</th><th>Grove</th><th>Arrived</th><th class="n">Weight</th><th>Batch</th><th class="n">Waited</th></tr></thead>
+            <tbody>
+                @foreach (var delivery in Model.Latest)
+                {
+                    <tr>
+                        <td><a href="/recall?delivery=@delivery.Number">@delivery.Number</a></td>
+                        <td>@Model.GroveOf(delivery).Name</td>
+                        <td>@Words.Moment(delivery.ReceivedAt)</td>
+                        <td class="n">@delivery.NetKg.ToString("#,0") kg</td>
+                        <td>@(delivery.Batch ?? "Waiting")</td>
+                        <td class="n">@Model.HoursWaited(delivery).ToString("0") h</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

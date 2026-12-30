@@ -1,0 +1,29 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Trace a bottle";
+}
+<h1>Where does this bottle come from?</h1>
+<p class="lead">Every bottle and tin has a code on the label. It leads back to the groves the oil grew in.</p>
+
+<form method="get" class="trace">
+    <label for="code">Code on the label</label>
+    <div>
+        <input id="code" name="code" value="@Model.Code" placeholder="@Model.Example.Lot.Code" autocomplete="off" autocapitalize="characters" spellcheck="false" required aria-describedby="@(Model.Message is null ? "code-help" : "code-problem")" aria-invalid="@(Model.Message is null ? null : "true")" />
+        <button>Trace</button>
+    </div>
+    @if (Model.Message is not null)
+    {
+        <p id="code-problem" class="problem" role="alert">@Model.Message</p>
+    }
+    <p id="code-help" class="help">Try @for (var i = 0; i < Model.Suggestions.Count; i++) {<text>@(i == 0 ? "" : i == Model.Suggestions.Count - 1 ? " or " : ", ")</text><a href="/lots/@Model.Suggestions[i]">@Model.Suggestions[i]</a>}</p>
+</form>
+
+<section class="example">
+    <h2><a asp-page="/Lots/Details" asp-route-code="@Model.Example.Lot.Code">@Model.Example.Product.Name, lot @Model.Example.Lot.Code</a></h2>
+    <p>
+        Filled on @Words.Day(Model.Example.Lot.BottledAt) with oil from @Words.Count(Model.Example.Groves.Length, "grove", "groves").
+        <span class="flow-hint">The thicker the stream, the more oil or bottles.</span>
+    </p>
+    <partial name="_Flow" model="(Model.Example, Model.ShowCustomers)" />
+</section>

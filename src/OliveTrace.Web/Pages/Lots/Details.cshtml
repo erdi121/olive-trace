@@ -1,0 +1,142 @@
+@page "/lots/{code}"
+@model OliveTrace.Web.Pages.Lots.DetailsModel
+@{
+    var trace = Model.Trace;
+    var lot = trace.Lot;
+    var limit = trace.Product.Holds.AcidityLimit();
+    var canShip = User.IsInRole(Roles.Operator) && lot.UnitsInStock > 0 && !lot.IsBlocked;
+    ViewData["Title"] = $"Lot {lot.Code}";
+}
+<div class="title">
+    <h1>@trace.Product.Name</h1>
+    <p class="code">@lot.Code</p>
+    <p class="status @(lot.IsBlocked ? "bad" : lot.UnitsInStock > 0 ? "good" : "")">@Words.Status(lot)</p>
+</div>
+<p class="lead">
+    @lot.Units.ToString("#,0") units, filled on @Words.Day(lot.BottledAt) from tank @lot.Tank.
+    The olives grew in @Words.Count(trace.Groves.Length, "grove", "groves") and were picked between
+    @Words.Day(trace.Groves.Min(g => g.FirstHarvest)) and @Words.Day(trace.Groves.Max(g => g.LastHarvest)).
+</p>
+@if (lot.IsBlocked)
+{
+    <p class="notice" role="status"><b>This lot is blocked and must not be sold.</b> @(Model.IsStaff ? lot.BlockedBecause : "Please bring the bottle back to the shop.")</p>
+}
+<partial name="_Problems" model="Model.Problems" />
+
+<section>
+    <h2>From the grove to the shelf</h2>
+    <partial name="_Flow" model="(trace, Model.IsStaff)" />
+</section>
+
+<section>
+    <h2>What the lab found</h2>
+    <dl class="facts">
+        @if (trace.Quality is { } quality)
+        {
+            <div>
+                <dt>Acidity</dt>
+                <dd>@quality.AcidityPct.ToString("0.00")%</dd>
+                @if (limit is { } most)
+                {
+                    <dd class="more">
+                        <svg viewBox="0 0 200 10" class="scale" aria-hidden="true">
+                            <rect class="track" y="3" width="200" height="4" rx="2" />
+                            <rect class="value" y="3" width="@FlowDiagram.N(Math.Min(200, 200 * (double)(quality.AcidityPct / most)))" height="4" rx="2" />
+                        </svg>
+                        The limit for @trace.Product.Holds.Name().ToLowerInvariant() oil is @most%.
+                    </dd>
+                }
+            </div>
+            <div>
+                <dt>Polyphenols</dt>
+                <dd>@quality.PolyphenolsMgKg.ToString("0") <small>mg/kg</small></dd>
+                <dd class="more">Natural antioxidants. They fade the longer olives wait.</dd>
+            </div>
+        }
+        <div>
+            <dt>From tree to press</dt>
+            <dd>@trace.AverageHoursToPress.ToString("0") <small>hours</small></dd>
+            <dd class="more">The average over all olives in this lot.</dd>
+        </div>
+    </dl>
+</section>
+
+@if (Model.IsStaff)
+{
+    @if (canShip)
+    {
+        <form method="post" asp-page-handler="ship" class="apart">
+            <h2>Ship units of this lot</h2>
+            <div class="fields">
+                <label>Customer
+                    <select name="Customer" required>
+                        <option value="">Choose a customer</option>
+                        @foreach (var customer in Model.Customers)
+                        {
+                            <option value="@customer.Code" selected="@(customer.Code == Model.Customer)">@customer.Name</option>
+                        }
+                    </select>
+                </label>
+                <label>Units <input name="Units" type="number" min="1" inputmode="numeric" value="@Model.Units" required /></label>
+                <button>Record shipment</button>
+            </div>
+            <p class="help">@lot.UnitsInStock.ToString("#,0") units are left.</p>
+        </form>
+    }
+    @if (User.IsInRole(Roles.Quality))
+    {
+        <form method="post" asp-page-handler="@(lot.IsBlocked ? "release" : "block")" class="apart">
+            <h2>@(lot.IsBlocked ? "Release this lot" : "Block this lot")</h2>
+            <div class="fields">
+                <label class="wide">Reason <input name="Reason" maxlength="200" value="@Model.Reason" required /></label>
+                <button class="@(lot.IsBlocked ? "" : "danger")">@(lot.IsBlocked ? "Release lot" : "Block lot")</button>
+            </div>
+            <p class="help">@(lot.IsBlocked ? "It can be shipped again." : "A blocked lot cannot be shipped.")</p>
+        </form>
+    }
+
+    <section>
+        <h2>Customers</h2>
+        @if (trace.Destinations.IsEmpty)
+        {
+            <p>Nothing has been shipped yet.</p>
+        }
+        else
+        {
+            <div class="scroll">
+                <table>
+                    <thead><tr><th>Customer</th><th>Country</th><th>Last shipped</th><th class="n">Units</th></tr></thead>
+                    <tbody>
+                        @foreach (var destination in trace.Destinations)
+                        {
+                            <tr><td>@destination.Customer.Name</td><td>@destination.Customer.Country</td><td>@Words.Day(destination.LastShippedOn)</td><td class="n">@destination.Units.ToString("#,0")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section>
+        <h2>Pressing batches</h2>
+        <div class="scroll">
+            <table>
+                <thead><tr><th>Batch</th><th>Pressed</th><th>Variety</th><th class="n">Waited</th><th class="n">Acidity</th><th class="n">Litres</th><th class="n">Share</th></tr></thead>
+                <tbody>
+                    @foreach (var part in trace.Batches)
+                    {
+                        <tr>
+                            <td>@part.Batch.Number</td>
+                            <td>@Words.Day(part.Batch.StartedAt)</td>
+                            <td>@part.Variety</td>
+                            <td class="n">@part.HoursToPress.ToString("0") h</td>
+                            <td class="n">@part.Batch.Lab?.AcidityPct.ToString("0.00")%</td>
+                            <td class="n">@part.Litres.ToString("#,0.0")</td>
+                            <td class="n">@LotFlow.Percent(part.Share)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

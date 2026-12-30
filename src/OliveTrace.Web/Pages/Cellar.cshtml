@@ -1,0 +1,117 @@
+@page "/cellar"
+@model CellarModel
+@{
+    ViewData["Title"] = "Cellar";
+    var selected = Model.Selected;
+    string N(double value) => FlowDiagram.N(value);
+}
+<h1>@Model.TotalLitres.ToString("#,0") litres in the cellar</h1>
+<p class="lead">Select a tank to see which groves its oil came from.</p>
+
+<div class="cellar">
+    @foreach (var group in Model.Tanks.GroupBy(tank => tank.Holds))
+    {
+        <section aria-label="@group.Key.Name()">
+            <h2>@group.Key.Name()</h2>
+            <div class="tanks">
+                @foreach (var tank in group)
+                {
+                    var height = 44 + (110 * tank.CapacityLitres / 20_000d);
+                    var oil = height * (double)(tank.Blend.Total / tank.CapacityLitres);
+                    <a href="/cellar?tank=@tank.Code#tank" aria-current="@(tank == selected ? "true" : null)" class="tank @group.Key.ToString().ToLowerInvariant()">
+                        <svg viewBox="0 0 62 166" width="62" height="166" aria-hidden="true">
+                            <defs><clipPath id="in-@tank.Code"><rect x="3" y="@N(156 - height)" width="56" height="@N(height)" rx="8" /></clipPath></defs>
+                            <path class="legs" d="M12 154V165M50 154V165" />
+                            <rect class="steel" x="3" y="@N(156 - height)" width="56" height="@N(height)" rx="8" />
+                            <rect class="oil" clip-path="url(#in-@tank.Code)" x="3" y="@N(156 - oil)" width="56" height="@N(oil)" />
+                            <rect class="wall" x="3" y="@N(156 - height)" width="56" height="@N(height)" rx="8" />
+                        </svg>
+                        <b>@tank.Code</b>
+                        <span>@(tank.Blend.Total < 1 ? "Empty" : tank.Blend.Total.ToString("#,0") + " l")</span>
+                    </a>
+                }
+            </div>
+        </section>
+    }
+</div>
+
+@if (selected is not null)
+{
+    <section id="tank">
+        <h2>Tank @selected.Code</h2>
+        <partial name="_Problems" model="Model.Problems" />
+        @if (selected.Blend.Total < 1)
+        {
+            <p>This tank is empty. It has room for @selected.CapacityLitres.ToString("#,0") litres of @selected.Holds.Name().ToLowerInvariant() oil.</p>
+        }
+        else
+        {
+            var quality = Model.QualityOf(selected);
+            var untested = Model.UntestedIn(selected);
+            <p>
+                @selected.Blend.Total.ToString("#,0") of @selected.CapacityLitres.ToString("#,0") litres,
+                from @Words.Count(selected.Blend.LitresByBatch.Count, "pressing batch", "pressing batches")@(quality is null ? "" : $", with an average acidity of {quality.AcidityPct:0.00}%").
+                @if (selected.LastMovementAt is { } last)
+                {
+                    <text>Last movement: @Words.Moment(last).</text>
+                }
+            </p>
+            @if (untested.Length > 0)
+            {
+                <p class="notice">
+                    @(untested.Length == 1 ? "Batch" : "Batches") @string.Join(" and ", untested) @(untested.Length == 1 ? "is" : "are") not tested yet.
+                    Bottles can be filled from this tank after the <a href="/lab">lab result</a>.
+                </p>
+            }
+            <div class="columns">
+                <table class="shares">
+                    <thead><tr><th>Grove</th><th>Variety</th><th class="n">Litres</th><th class="n">Share</th></tr></thead>
+                    <tbody>
+                        @foreach (var share in Model.GrovesOf(selected))
+                        {
+                            <tr><td>@share.Grove.Name</td><td>@share.Grove.Variety</td><td class="n">@share.Litres.ToString("#,0")</td><td class="n">@LotFlow.Percent(share.Share)</td></tr>
+                        }
+                    </tbody>
+                </table>
+                @if (User.IsInRole(Roles.Operator))
+                {
+                    <div class="actions">
+                        @if (untested.Length == 0)
+                        {
+                            <form method="post" asp-page-handler="bottle" asp-route-tank="@selected.Code">
+                                <h3>Fill bottles from this tank</h3>
+                                <div class="fields">
+                                    <label>Product
+                                        <select name="Sku" required>
+                                            @foreach (var product in Model.ProductsFor(selected))
+                                            {
+                                                <option value="@product.Sku" selected="@(product.Sku == Model.Sku)">@product.Name</option>
+                                            }
+                                        </select>
+                                    </label>
+                                    <label>Units <input name="Units" type="number" min="1" inputmode="numeric" value="@Model.Units" required /></label>
+                                    <button>Fill lot</button>
+                                </div>
+                            </form>
+                        }
+                        <form method="post" asp-page-handler="move" asp-route-tank="@selected.Code">
+                            <h3>Move oil to another tank</h3>
+                            <div class="fields">
+                                <label>To
+                                    <select name="ToTank" required>
+                                        @foreach (var other in Model.Tanks.Where(t => t.Holds == selected.Holds && t != selected && t.Room >= 1))
+                                        {
+                                            <option value="@other.Code" selected="@(other.Code == Model.ToTank)">@other.Code, room for @other.Room.ToString("#,0") l</option>
+                                        }
+                                    </select>
+                                </label>
+                                <label>Litres <input name="Litres" type="number" min="1" step="0.1" inputmode="decimal" value="@Model.Litres" required /></label>
+                                <button>Move oil</button>
+                            </div>
+                        </form>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+}

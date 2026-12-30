@@ -1,0 +1,53 @@
+@page "/lots"
+@model OliveTrace.Web.Pages.Lots.IndexModel
+@{
+    ViewData["Title"] = "Lots";
+}
+<h1>Lots</h1>
+<form method="get" class="filter">
+    <label>Product
+        <select name="product">
+            <option value="">All products</option>
+            @foreach (var product in Model.Products)
+            {
+                <option value="@product.Sku" selected="@(product.Sku == Model.Product)">@product.Name</option>
+            }
+        </select>
+    </label>
+    <label>Status
+        <select name="status">
+            @foreach (var status in new[] { "", "In stock", "Sold out", "Blocked" })
+            {
+                <option value="@status" selected="@(status == (Model.Status ?? ""))">@(status == "" ? "Any status" : status)</option>
+            }
+        </select>
+    </label>
+    <button class="quiet">Show</button>
+</form>
+@if (Model.Lots.Count == 0)
+{
+    <p>No lot matches. Choose another product or status.</p>
+}
+else
+{
+    <p class="help">@Words.Count(Model.Total, "lot", "lots")@(Model.Total > Model.Lots.Count ? $", the newest {Model.Lots.Count} are shown" : "")</p>
+    <div class="scroll">
+        <table>
+            <thead><tr><th>Lot</th><th>Product</th><th>Filled</th><th>Tank</th><th class="n">Units</th><th class="n">In stock</th><th>Status</th></tr></thead>
+            <tbody>
+                @foreach (var lot in Model.Lots)
+                {
+                    <tr>
+                        <td><a asp-page="/Lots/Details" asp-route-code="@lot.Code">@lot.Code</a></td>
+                        <td>@Model.NameOf(lot)</td>
+                        <td>@Words.Day(lot.BottledAt)</td>
+                        <td>@lot.Tank</td>
+                        <td class="n">@lot.Units.ToString("#,0")</td>
+                        <td class="n">@lot.UnitsInStock.ToString("#,0")</td>
+                        <td><span class="status @(lot.IsBlocked ? "bad" : lot.UnitsInStock > 0 ? "good" : "")">@Words.Status(lot)</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

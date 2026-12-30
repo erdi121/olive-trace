@@ -1,0 +1,53 @@
+@inject TimeProvider Clock
+@{
+    var isStaff = User.IsInRole(Roles.Operator) || User.IsInRole(Roles.Quality);
+    var path = Context.Request.Path.Value ?? "/";
+    (string Address, string Name)[] links =
+    [
+        ("/", "Trace"), ("/deliveries", "Deliveries"), ("/lab", "Lab"), ("/cellar", "Cellar"),
+        ("/lots", "Lots"), ("/recall", "Recall"), ("/activity", "Activity"),
+    ];
+    string? Current(string address) =>
+        (address == "/" ? path == "/" : path.StartsWith(address, StringComparison.OrdinalIgnoreCase)) ? "page" : null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] | Kodra Estate</title>
+    <link rel="icon" href="~/mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="~/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="~/app.css" asp-append-version="true" />
+</head>
+<body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="top">
+        <a class="brand" href="/"><img src="~/logo.svg" alt="Kodra Estate" width="172" height="28" /></a>
+        @if (isStaff)
+        {
+            <nav aria-label="Main">
+                @foreach (var link in links)
+                {
+                    <a href="@link.Address" aria-current="@Current(link.Address)">@link.Name</a>
+                }
+            </nav>
+            <form method="post" action="/signin?handler=out" class="who">
+                @Html.AntiForgeryToken()
+                <span>@User.Identity!.Name</span>
+                <button class="quiet">Sign out</button>
+            </form>
+        }
+        else
+        {
+            <a class="who" href="/signin">Sign in</a>
+        }
+    </header>
+    <main id="content">
+        @RenderBody()
+    </main>
+    <footer>
+        Kodra Estate is an invented company and all data is simulated. In this demo, today is @Words.Day(Clock.GetLocalNow().DateTime).
+    </footer>
+</body>
+</html>

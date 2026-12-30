@@ -1,0 +1,48 @@
+@page "/activity"
+@model ActivityModel
+@{
+    ViewData["Title"] = "Activity";
+}
+<h1>Everything that was recorded</h1>
+<p class="lead">Entries are never changed or removed. Each one carries a fingerprint of the entry before it, so a later change would show.</p>
+<form method="post" asp-page-handler="check" class="filter">
+    <button class="quiet">Check all @Model.Total.ToString("#,0") entries</button>
+    @if (Model.Check is { } check)
+    {
+        if (check.IsIntact)
+        {
+            <span class="status good" role="status">All @check.Checked.ToString("#,0") entries are intact</span>
+        }
+        else
+        {
+            <span class="status bad" role="alert">Entry @check.FirstBrokenEvent does not match its fingerprint</span>
+        }
+    }
+</form>
+<div class="scroll">
+    <table>
+        <thead><tr><th class="n">Entry</th><th>Recorded</th><th>By</th><th>What happened</th><th>Fingerprint</th></tr></thead>
+        <tbody>
+            @foreach (var (stored, text) in Model.Entries)
+            {
+                <tr>
+                    <td class="n">@stored.Sequence.ToString("#,0")</td>
+                    <td class="nowrap">@Words.Moment(stored.RecordedAt.DateTime)</td>
+                    <td class="nowrap">@stored.RecordedBy</td>
+                    <td>@text</td>
+                    <td class="print" title="@stored.Hash">@stored.Hash[..8]</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<nav class="pages" aria-label="Pages">
+    @if (Model.Newer is { } newer)
+    {
+        <a href="/activity?to=@newer">Newer entries</a>
+    }
+    @if (Model.Older is { } older)
+    {
+        <a href="/activity?to=@older">Older entries</a>
+    }
+</nav>
